@@ -14,6 +14,15 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
+      # Required by the Firestore Emulator (used in the rules-tests step
+      # below) — firebase-tools needs JDK 21+, which isn't guaranteed to
+      # already be present at a compatible version on the runner image.
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
