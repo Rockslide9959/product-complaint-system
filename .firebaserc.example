@@ -1,0 +1,6 @@
+{
+  "projects": {
+    "default": "demo-complaint-form",
+    "production": "your-firebase-project-id"
+  }
+}

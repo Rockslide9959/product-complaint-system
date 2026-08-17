@@ -1,0 +1,247 @@
+rules_version = '2';
+
+// ---------------------------------------------------------------------------
+// Firestore Security Rules
+//
+// There is no trusted backend in this app (Cloud Functions require the paid
+// Blaze plan, so we don't use them). That means these rules ARE the entire
+// access-control layer — the UI hiding a button is not security, this file
+// is. See docs/ARCHITECTURE.md for the full explanation of what that means
+// for this app's design.
+//
+// Summary of who can do what:
+//  - Anonymous customers: can CREATE a complaint (their own, in a fixed
+//    "new" shape) and nothing else. No read, update, or delete, ever.
+//  - Staff (signed in with email/password AND an active staffUsers/{uid}
+//    document): can read all complaints and update only the internal
+//    fields (status, priority, internalAssessment, factoryResponse,
+//    resolution). Nobody can delete a complaint from the client.
+//  - Only admins can manage staffUsers documents.
+// ---------------------------------------------------------------------------
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ------------------------- shared helpers -------------------------
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isAnonymousCustomer() {
+      return isSignedIn() && request.auth.token.firebase.sign_in_provider == 'anonymous';
+    }
+
+    function isStaffAccount() {
+      return isSignedIn() &&
+        request.auth.token.firebase.sign_in_provider != 'anonymous' &&
+        exists(/databases/$(database)/documents/staffUsers/$(request.auth.uid));
+    }
+
+    function staffData() {
+      return get(/databases/$(database)/documents/staffUsers/$(request.auth.uid)).data;
+    }
+
+    function isActiveStaff() {
+      return isStaffAccount() && staffData().active == true;
+    }
+
+    function isAdminStaff() {
+      return isActiveStaff() && staffData().role == 'admin';
+    }
+
+    function isNonEmptyString(value, maxLen) {
+      return value is string && value.size() > 0 && value.size() <= maxLen;
+    }
+
+    function isOptionalString(value, maxLen) {
+      return value is string && value.size() <= maxLen;
+    }
+
+    function isEmptyMap(value) {
+      return value is map && value.size() == 0;
+    }
+
+    // ------------------------- staffUsers -------------------------
+
+    match /staffUsers/{uid} {
+      function validStaffUserFields(data) {
+        return data.keys().hasOnly(['email', 'displayName', 'role', 'active', 'createdAt']) &&
+          data.keys().hasAll(['email', 'displayName', 'role', 'active', 'createdAt']) &&
+          isNonEmptyString(data.email, 200) &&
+          isNonEmptyString(data.displayName, 150) &&
+          data.role in ['admin', 'staff'] &&
+          data.active is bool;
+      }
+
+      // Any signed-in staff member may read their own record — the app needs
+      // this on every login to confirm "am I an approved, active staff user?"
+      allow get: if isSignedIn() && request.auth.uid == uid;
+      // Admins may list/read all staff records to manage the team.
+      allow get, list: if isAdminStaff();
+      allow create: if isAdminStaff() &&
+        validStaffUserFields(request.resource.data) &&
+        request.resource.data.createdAt == request.time;
+      allow update: if isAdminStaff() &&
+        validStaffUserFields(request.resource.data) &&
+        request.resource.data.createdAt == resource.data.createdAt;
+      // Deactivate accounts by setting active:false — deleting the document
+      // would let someone re-create their own approval, so it's blocked.
+      allow delete: if false;
+    }
+
+    // ------------------------- complaints -------------------------
+
+    match /complaints/{complaintId} {
+      function validCustomer(c) {
+        return c.keys().hasOnly(['name', 'email', 'phone', 'preferredContactMethod', 'companyName', 'location']) &&
+          c.keys().hasAll(['name', 'email', 'phone', 'preferredContactMethod']) &&
+          isNonEmptyString(c.name, 120) &&
+          isNonEmptyString(c.email, 200) &&
+          isNonEmptyString(c.phone, 30) &&
+          c.preferredContactMethod in ['email', 'phone'] &&
+          (!('companyName' in c) || isOptionalString(c.companyName, 150)) &&
+          (!('location' in c) || isOptionalString(c.location, 150));
+      }
+
+      function validProduct(p) {
+        return p.keys().hasOnly(['productName', 'skuOrModelNumber', 'batchLotSerialNumber', 'dateOfPurchase', 'invoiceNumber', 'storeOrLocation']) &&
+          p.keys().hasAll(['productName', 'skuOrModelNumber', 'dateOfPurchase']) &&
+          isNonEmptyString(p.productName, 150) &&
+          isNonEmptyString(p.skuOrModelNumber, 100) &&
+          isNonEmptyString(p.dateOfPurchase, 10) &&
+          (!('batchLotSerialNumber' in p) || isOptionalString(p.batchLotSerialNumber, 100)) &&
+          (!('invoiceNumber' in p) || isOptionalString(p.invoiceNumber, 100)) &&
+          (!('storeOrLocation' in p) || isOptionalString(p.storeOrLocation, 150));
+      }
+
+      function validComplaintDetails(cd) {
+        return cd.keys().hasOnly(['summary', 'category', 'dateIssueDiscovered', 'quantityAffected', 'productStillUsable', 'injuryOccurred', 'injuryExplanation', 'evidenceLinks']) &&
+          cd.keys().hasAll(['summary', 'category', 'dateIssueDiscovered', 'productStillUsable', 'injuryOccurred', 'evidenceLinks']) &&
+          isNonEmptyString(cd.summary, 4000) && cd.summary.size() >= 20 &&
+          cd.category in ['product_defect', 'damage', 'incorrect_item', 'missing_parts', 'performance_problem', 'labelling_problem', 'packaging_problem', 'safety_concern', 'other'] &&
+          isNonEmptyString(cd.dateIssueDiscovered, 10) &&
+          cd.productStillUsable is bool &&
+          cd.injuryOccurred is bool &&
+          (!('quantityAffected' in cd) || (cd.quantityAffected is int && cd.quantityAffected >= 1)) &&
+          (!('injuryExplanation' in cd) || isOptionalString(cd.injuryExplanation, 2000)) &&
+          cd.evidenceLinks is list && cd.evidenceLinks.size() <= 10;
+      }
+
+      function validInternalAssessment(ia) {
+        return ia.keys().hasOnly(['assignedStaffUid', 'assignedStaffName', 'assignedDepartment', 'initialAssessment', 'immediateActionTaken', 'supportProvided', 'internalNotes']) &&
+          (!('assignedStaffUid' in ia) || isOptionalString(ia.assignedStaffUid, 128)) &&
+          (!('assignedStaffName' in ia) || isOptionalString(ia.assignedStaffName, 150)) &&
+          (!('assignedDepartment' in ia) || isOptionalString(ia.assignedDepartment, 150)) &&
+          (!('initialAssessment' in ia) || isOptionalString(ia.initialAssessment, 2000)) &&
+          (!('immediateActionTaken' in ia) || isOptionalString(ia.immediateActionTaken, 2000)) &&
+          (!('supportProvided' in ia) || isOptionalString(ia.supportProvided, 2000)) &&
+          (!('internalNotes' in ia) || isOptionalString(ia.internalNotes, 4000));
+      }
+
+      // Kept structurally separate to match schemas/factoryResponse.schema.ts —
+      // if that file's field list changes, mirror the change here.
+      function validFactoryResponse(fr) {
+        return fr.keys().hasOnly(['factoryName', 'factoryContactPerson', 'factoryResponseDate', 'investigationSummary', 'rootCause', 'complaintConfirmed', 'correctiveAction', 'preventiveAction', 'capaReferenceNumber', 'recommendedResolution', 'additionalComments']) &&
+          (!('complaintConfirmed' in fr) || fr.complaintConfirmed in ['yes', 'no', 'inconclusive']) &&
+          (!('factoryName' in fr) || isOptionalString(fr.factoryName, 150)) &&
+          (!('factoryContactPerson' in fr) || isOptionalString(fr.factoryContactPerson, 150)) &&
+          (!('factoryResponseDate' in fr) || isOptionalString(fr.factoryResponseDate, 10)) &&
+          (!('investigationSummary' in fr) || isOptionalString(fr.investigationSummary, 4000)) &&
+          (!('rootCause' in fr) || isOptionalString(fr.rootCause, 2000)) &&
+          (!('correctiveAction' in fr) || isOptionalString(fr.correctiveAction, 2000)) &&
+          (!('preventiveAction' in fr) || isOptionalString(fr.preventiveAction, 2000)) &&
+          (!('capaReferenceNumber' in fr) || isOptionalString(fr.capaReferenceNumber, 100)) &&
+          (!('recommendedResolution' in fr) || isOptionalString(fr.recommendedResolution, 2000)) &&
+          (!('additionalComments' in fr) || isOptionalString(fr.additionalComments, 2000));
+      }
+
+      function validResolution(r) {
+        return r.keys().hasOnly(['resolutionSummary', 'resolutionType', 'customerAcceptedResolution', 'resolutionDate', 'resolvedBy', 'closingComments']) &&
+          (!('resolutionType' in r) || r.resolutionType in ['refund', 'credit', 'replacement', 'repair', 'technical_assistance', 'apology', 'no_fault_found', 'other']) &&
+          (!('customerAcceptedResolution' in r) || r.customerAcceptedResolution is bool) &&
+          (!('resolutionSummary' in r) || isOptionalString(r.resolutionSummary, 2000)) &&
+          (!('resolutionDate' in r) || isOptionalString(r.resolutionDate, 10)) &&
+          (!('resolvedBy' in r) || isOptionalString(r.resolvedBy, 150)) &&
+          (!('closingComments' in r) || isOptionalString(r.closingComments, 2000));
+      }
+
+      // A customer may create their own complaint, and only in this exact
+      // "freshly submitted" shape — status/priority forced to their defaults,
+      // and every staff-only section forced empty. This is what stops a
+      // customer from faking a status, assigning themselves, or writing a
+      // factory response.
+      allow create: if isAnonymousCustomer() &&
+        request.resource.data.keys().hasOnly([
+          'referenceNumber', 'customerUid', 'customer', 'product', 'complaint',
+          'status', 'priority', 'internalAssessment', 'factoryResponse', 'resolution',
+          'createdAt', 'updatedAt', 'submittedAt'
+        ]) &&
+        request.resource.data.keys().hasAll([
+          'referenceNumber', 'customerUid', 'customer', 'product', 'complaint',
+          'status', 'priority', 'internalAssessment', 'factoryResponse', 'resolution',
+          'createdAt', 'updatedAt', 'submittedAt'
+        ]) &&
+        request.resource.data.customerUid == request.auth.uid &&
+        request.resource.data.referenceNumber is string &&
+        request.resource.data.referenceNumber.matches('^PCR-[0-9]{4}-[A-Z0-9]{14}$') &&
+        validCustomer(request.resource.data.customer) &&
+        validProduct(request.resource.data.product) &&
+        validComplaintDetails(request.resource.data.complaint) &&
+        request.resource.data.status == 'new' &&
+        request.resource.data.priority == 'normal' &&
+        isEmptyMap(request.resource.data.internalAssessment) &&
+        isEmptyMap(request.resource.data.factoryResponse) &&
+        isEmptyMap(request.resource.data.resolution) &&
+        request.resource.data.createdAt == request.time &&
+        request.resource.data.updatedAt == request.time &&
+        request.resource.data.submittedAt == request.time;
+
+      // Staff can read everything...
+      allow get, list: if isActiveStaff();
+
+      // ...and can only ever change the internal-management fields. The
+      // customer-submitted facts (who, what product, what happened, when)
+      // are permanently immutable once written.
+      allow update: if isActiveStaff() &&
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'status', 'priority', 'internalAssessment', 'factoryResponse', 'resolution', 'updatedAt'
+        ]) &&
+        request.resource.data.status in ['new', 'under_review', 'awaiting_customer_info', 'awaiting_factory_response', 'in_progress', 'resolved', 'closed', 'rejected'] &&
+        request.resource.data.priority in ['low', 'normal', 'high', 'urgent'] &&
+        validInternalAssessment(request.resource.data.internalAssessment) &&
+        validFactoryResponse(request.resource.data.factoryResponse) &&
+        validResolution(request.resource.data.resolution) &&
+        request.resource.data.updatedAt == request.time;
+
+      // No client — staff included — may delete a complaint.
+      allow delete: if false;
+
+      // ------------------------- audit history -------------------------
+      // Append-only log written exclusively by staff (the "complaint
+      // submitted" event is derived from the complaint document's own
+      // submittedAt field in the UI instead of a subcollection write, so an
+      // anonymous customer never needs write access here).
+      match /history/{eventId} {
+        allow read: if isActiveStaff();
+        allow create: if isActiveStaff() &&
+          request.resource.data.keys().hasOnly(['type', 'description', 'timestamp', 'staffUid', 'staffDisplayName']) &&
+          request.resource.data.keys().hasAll(['type', 'description', 'timestamp']) &&
+          request.resource.data.type in [
+            'complaint_submitted', 'status_changed', 'priority_changed', 'assignment_changed',
+            'factory_response_updated', 'resolution_added', 'complaint_closed'
+          ] &&
+          isNonEmptyString(request.resource.data.description, 1000) &&
+          request.resource.data.timestamp == request.time &&
+          (!('staffUid' in request.resource.data) || request.resource.data.staffUid == request.auth.uid) &&
+          (!('staffDisplayName' in request.resource.data) || isOptionalString(request.resource.data.staffDisplayName, 150));
+        allow update, delete: if false;
+      }
+    }
+
+    // Deny everything else by default.
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
