@@ -17,7 +17,10 @@ jobs:
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: 20
+          # Matches the Node version this project is developed and tested
+          # against locally. jsdom's bundled undici (used by the test
+          # environment) relies on webidl internals not present in Node 20.
+          node-version: 24
           cache: npm
 
       - name: Install dependencies
