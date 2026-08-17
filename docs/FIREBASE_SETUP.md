@@ -79,13 +79,13 @@ Firebase will show you a code snippet that looks like:
 
 ```js
 const firebaseConfig = {
-  apiKey: "AIza...",
-  authDomain: "your-project.firebaseapp.com",
-  projectId: "your-project",
-  storageBucket: "your-project.appspot.com",
-  messagingSenderId: "123456789",
-  appId: "1:123456789:web:abc123",
-};
+  apiKey: 'AIza...',
+  authDomain: 'your-project.firebaseapp.com',
+  projectId: 'your-project',
+  storageBucket: 'your-project.appspot.com',
+  messagingSenderId: '123456789',
+  appId: '1:123456789:web:abc123',
+}
 ```
 
 Keep this visible (or copy it somewhere temporarily) — you'll need five of
@@ -142,6 +142,7 @@ machine, a future CI setup, etc.) gets its own copy.
 Firebase will ask you to choose a **Cloud Firestore location**. Pick the
 region physically closest to where your dad and his customers mostly are
 — for example:
+
 - `us-central1` (Iowa) — good general-purpose US choice
 - `europe-west1` (Belgium) — good general-purpose EU choice
 - `nam5` / `eur3` — multi-region options, more redundant, slightly higher
@@ -222,13 +223,13 @@ not-approved and sign him back out.
 5. Add these fields, matching the types shown (use the "Field type"
    dropdown for each):
 
-   | Field | Type | Value |
-   |---|---|---|
-   | `email` | string | his email address (same as the Auth account) |
-   | `displayName` | string | his name, e.g. `Dad Admin` |
-   | `role` | string | `admin` |
-   | `active` | boolean | `true` |
-   | `createdAt` | timestamp | click the field, pick today's date/time |
+   | Field         | Type      | Value                                        |
+   | ------------- | --------- | -------------------------------------------- |
+   | `email`       | string    | his email address (same as the Auth account) |
+   | `displayName` | string    | his name, e.g. `Dad Admin`                   |
+   | `role`        | string    | `admin`                                      |
+   | `active`      | boolean   | `true`                                       |
+   | `createdAt`   | timestamp | click the field, pick today's date/time      |
 
 6. Click **"Save"**.
 
@@ -379,7 +380,7 @@ Double check Step 15.
 **The deployed site shows a blank page** — open the browser console
 (F12) and check for an error about missing Firebase config. This usually
 means `.env.local` wasn't picked up during `npm run build` — the build
-must run *after* `.env.local` exists, on the same machine.
+must run _after_ `.env.local` exists, on the same machine.
 
 **Staff login says "not an approved staff account"** — the Auth account
 exists but the matching `staffUsers/{uid}` document doesn't, or the

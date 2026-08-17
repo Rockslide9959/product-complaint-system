@@ -39,15 +39,15 @@ full audit history kept on every change.
 
 ## Tech stack
 
-| Layer | Choice |
-|---|---|
-| Framework | React 19 + TypeScript (strict) + Vite |
-| Styling | Tailwind CSS v4 |
-| Forms & validation | React Hook Form + Zod |
-| Backend | Firebase (Firestore + Authentication + Hosting) — Spark (free) plan only, no Cloud Functions |
-| PDF generation | jsPDF, hand-rolled pagination |
-| Testing | Vitest + React Testing Library (unit), `@firebase/rules-unit-testing` (security rules) |
-| Tooling | ESLint + Prettier |
+| Layer              | Choice                                                                                       |
+| ------------------ | -------------------------------------------------------------------------------------------- |
+| Framework          | React 19 + TypeScript (strict) + Vite                                                        |
+| Styling            | Tailwind CSS v4                                                                              |
+| Forms & validation | React Hook Form + Zod                                                                        |
+| Backend            | Firebase (Firestore + Authentication + Hosting) — Spark (free) plan only, no Cloud Functions |
+| PDF generation     | jsPDF, hand-rolled pagination                                                                |
+| Testing            | Vitest + React Testing Library (unit), `@firebase/rules-unit-testing` (security rules)       |
+| Tooling            | ESLint + Prettier                                                                            |
 
 ---
 
@@ -216,20 +216,20 @@ way it's done for the real project in `docs/FIREBASE_SETUP.md` Part 5.
 
 ### Available scripts
 
-| Command | What it does |
-|---|---|
-| `npm run dev` | Start the Vite dev server (emulator-backed) |
-| `npm run build` | Type-check and build for production (loads `.env.production.local`) |
-| `npm run preview` | Preview the production build locally |
-| `npm run test` | Run unit/component tests (Vitest) |
-| `npm run test:rules` | Run the 36 Firestore security rules tests against the emulator |
-| `npm run lint` / `lint:fix` | ESLint |
-| `npm run format` / `format:check` | Prettier |
-| `npm run typecheck` | TypeScript project-wide type check |
-| `npm run emulators` | Start the local Firebase Auth + Firestore emulators |
-| `npm run deploy` | Deploy hosting + rules + indexes to the real Firebase project |
-| `npm run deploy:rules` | Deploy only Firestore rules + indexes |
-| `npm run deploy:hosting` | Deploy only the built site |
+| Command                           | What it does                                                        |
+| --------------------------------- | ------------------------------------------------------------------- |
+| `npm run dev`                     | Start the Vite dev server (emulator-backed)                         |
+| `npm run build`                   | Type-check and build for production (loads `.env.production.local`) |
+| `npm run preview`                 | Preview the production build locally                                |
+| `npm run test`                    | Run unit/component tests (Vitest)                                   |
+| `npm run test:rules`              | Run the 36 Firestore security rules tests against the emulator      |
+| `npm run lint` / `lint:fix`       | ESLint                                                              |
+| `npm run format` / `format:check` | Prettier                                                            |
+| `npm run typecheck`               | TypeScript project-wide type check                                  |
+| `npm run emulators`               | Start the local Firebase Auth + Firestore emulators                 |
+| `npm run deploy`                  | Deploy hosting + rules + indexes to the real Firebase project       |
+| `npm run deploy:rules`            | Deploy only Firestore rules + indexes                               |
+| `npm run deploy:hosting`          | Deploy only the built site                                          |
 
 ---
 
