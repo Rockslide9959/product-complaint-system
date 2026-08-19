@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { flushSync } from 'react-dom'
 import { useNavigate, useBlocker } from 'react-router-dom'
 import { FormProvider, useForm, type Path } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
@@ -120,6 +121,23 @@ export default function ComplaintFormPage() {
       currentLocation.pathname !== nextLocation.pathname,
   )
 
+  // The blocker's predicate above can still fire on the exact navigate()
+  // call a successful submission makes itself: `useBlocker` re-subscribes
+  // its predicate in its own effect, which runs *after* the synchronous
+  // render/commit that flips hasSubmitted, so the in-flight navigation can
+  // be evaluated against a predicate that hasn't picked up hasSubmitted:true
+  // yet — even with flushSync forcing the render itself to be synchronous.
+  // Rather than fight that ordering, just wave through any block that
+  // shows up immediately after we ourselves triggered a post-submit
+  // navigation, so a successful submission never shows a spurious "Leave
+  // this form?" prompt.
+  const justSubmittedRef = useRef(false)
+  useEffect(() => {
+    if (blocker.state === 'blocked' && justSubmittedRef.current) {
+      blocker.proceed?.()
+    }
+  }, [blocker])
+
   function handleDiscardDraft() {
     clearDraft()
     form.reset(complaintFormDefaults)
@@ -199,7 +217,14 @@ export default function ComplaintFormPage() {
       return
     }
 
-    setHasSubmitted(true)
+    justSubmittedRef.current = true
+    // flushSync forces hasSubmitted:true to commit before navigate() runs
+    // below — belt-and-suspenders alongside justSubmittedRef above, since
+    // useBlocker's own re-subscription effect can still lag a beat behind
+    // even a synchronous commit (see the comment above that ref).
+    flushSync(() => {
+      setHasSubmitted(true)
+    })
     clearDraft()
     navigate(`/complaint/success/${outcome.result.referenceNumber}`)
   }
@@ -262,6 +287,10 @@ export default function ComplaintFormPage() {
       )}
 
       <FormProvider {...form}>
+        {/* eslint-disable-next-line react-hooks/refs -- onValidSubmit reads
+            justSubmittedRef.current, but only inside the submit handler
+            invoked on user interaction, never during render; handleSubmit()
+            here just registers that callback, it doesn't call it. */}
         <form onSubmit={form.handleSubmit(onValidSubmit)} noValidate>
           {step === 1 && <StepCustomer />}
           {step === 2 && <StepProduct />}
