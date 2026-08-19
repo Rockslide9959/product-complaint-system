@@ -54,6 +54,7 @@ function makeComplaint(overrides: {
     internalAssessment: {},
     factoryResponse: {},
     resolution: {},
+    attachments: [],
     createdAt,
     updatedAt: createdAt,
     submittedAt: createdAt,

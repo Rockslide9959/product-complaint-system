@@ -10,6 +10,8 @@ import {
 import { internalAssessmentSchema } from './internalAssessment.schema'
 import { factoryResponseSchema } from './factoryResponse.schema'
 import { resolutionSchema } from './resolution.schema'
+import { complaintAttachmentSchema } from './attachment.schema'
+import { MAX_ATTACHMENT_COUNT } from '@/lib/attachments/constants'
 
 /** Full complaint document as stored in and read back from Firestore. */
 export const complaintSchema = z.object({
@@ -24,6 +26,7 @@ export const complaintSchema = z.object({
   internalAssessment: internalAssessmentSchema,
   factoryResponse: factoryResponseSchema,
   resolution: resolutionSchema,
+  attachments: z.array(complaintAttachmentSchema).max(MAX_ATTACHMENT_COUNT).default([]),
   createdAt: z.instanceof(Timestamp),
   updatedAt: z.instanceof(Timestamp),
   submittedAt: z.instanceof(Timestamp),

@@ -1,11 +1,12 @@
 import {
-  addDoc,
   collection,
+  doc,
   limit,
   onSnapshot,
   orderBy,
   query,
   serverTimestamp,
+  setDoc,
   type FieldValue,
   type FirestoreError,
 } from 'firebase/firestore'
@@ -18,6 +19,7 @@ import {
 import type { CustomerDetails } from '@/schemas/customer.schema'
 import type { ProductDetails } from '@/schemas/product.schema'
 import type { ComplaintDetails } from '@/schemas/complaintDetails.schema'
+import type { ComplaintAttachment } from '@/schemas/attachment.schema'
 import { generateComplaintReference } from '@/lib/referenceNumber'
 import { removeUndefined } from './removeUndefined'
 
@@ -38,9 +40,22 @@ export interface NewComplaintPayload {
   internalAssessment: Record<string, never>
   factoryResponse: Record<string, never>
   resolution: Record<string, never>
+  attachments: ComplaintAttachment[]
   createdAt: FieldValue
   updatedAt: FieldValue
   submittedAt: FieldValue
+}
+
+/**
+ * Reserves a complaint document id up front, without writing anything.
+ * Needed because supporting-evidence files must be uploaded to Neon Object
+ * Storage under a complaints/{complaintId}/... key *before* the complaint
+ * document itself is written (so the attachment metadata can be included
+ * in that single create write, matching this app's one-flat-write
+ * submission pattern) — so the id has to exist before the document does.
+ */
+export function reserveComplaintId(): string {
+  return doc(collection(db, 'complaints')).id
 }
 
 export interface SubmitComplaintResult {
@@ -75,6 +90,7 @@ export function buildComplaintPayload(
   submission: ComplaintSubmission,
   customerUid: string,
   referenceNumber: string,
+  attachments: ComplaintAttachment[] = [],
 ): NewComplaintPayload {
   return {
     referenceNumber,
@@ -89,22 +105,36 @@ export function buildComplaintPayload(
     internalAssessment: {},
     factoryResponse: {},
     resolution: {},
+    attachments,
     createdAt: serverTimestamp(),
     updatedAt: serverTimestamp(),
     submittedAt: serverTimestamp(),
   }
 }
 
+/**
+ * Writes the complaint to the id reserved by reserveComplaintId(). Uses
+ * setDoc rather than addDoc for exactly that reason — addDoc can't target
+ * a pre-chosen id. firestore.rules' `create` branch applies identically
+ * either way.
+ */
 export async function submitComplaint(
   submission: ComplaintSubmission,
   customerUid: string,
+  complaintId: string,
+  attachments: ComplaintAttachment[] = [],
 ): Promise<SubmitComplaintResult> {
   const referenceNumber = generateComplaintReference()
-  const payload = buildComplaintPayload(submission, customerUid, referenceNumber)
+  const payload = buildComplaintPayload(
+    submission,
+    customerUid,
+    referenceNumber,
+    attachments,
+  )
 
-  const docRef = await addDoc(collection(db, 'complaints'), payload)
+  await setDoc(doc(db, 'complaints', complaintId), payload)
 
-  return { referenceNumber, complaintId: docRef.id }
+  return { referenceNumber, complaintId }
 }
 
 // Bounds the dashboard's read cost to a fixed number of the most recent

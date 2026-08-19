@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useNavigate, useBlocker } from 'react-router-dom'
 import { FormProvider, useForm, type Path } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
@@ -8,7 +8,7 @@ import {
 } from '@/schemas/complaint.schema'
 import { branding } from '@/config/branding'
 import { useAnonymousAuth } from '@/features/auth/useAnonymousAuth'
-import { submitComplaint } from '@/lib/firestore/complaints'
+import { submitComplaintWithAttachments } from './submitWithAttachments'
 import { Button } from '@/components/ui/Button'
 import { ProgressIndicator } from './ProgressIndicator'
 import { complaintFormDefaults } from './formDefaults'
@@ -17,6 +17,7 @@ import { StepCustomer } from './steps/StepCustomer'
 import { StepProduct } from './steps/StepProduct'
 import { StepComplaint } from './steps/StepComplaint'
 import { StepReview } from './steps/StepReview'
+import type { AttachmentDraft } from './steps/attachmentDraft'
 
 const STEP_LABELS = [
   'Your details',
@@ -79,8 +80,25 @@ export default function ComplaintFormPage() {
   const [hasSubmitted, setHasSubmitted] = useState(false)
   const [submitError, setSubmitError] = useState<string | null>(null)
   const [draftRestored, setDraftRestored] = useState(initialFormState.wasRestored)
+  // Kept outside react-hook-form's values on purpose — see
+  // steps/attachmentDraft.ts for why a File can't live in the autosaved
+  // draft.
+  const [attachments, setAttachments] = useState<AttachmentDraft[]>([])
+  const [isUploadingAttachments, setIsUploadingAttachments] = useState(false)
+  const attachmentsRef = useRef(attachments)
+  useEffect(() => {
+    attachmentsRef.current = attachments
+  }, [attachments])
 
   useDraftAutosave(form, !hasSubmitted)
+
+  function handleAddAttachments(drafts: AttachmentDraft[]) {
+    setAttachments((current) => [...current, ...drafts])
+  }
+
+  function handleRemoveAttachment(id: string) {
+    setAttachments((current) => current.filter((draft) => draft.id !== id))
+  }
 
   // Browser tab close / refresh.
   useEffect(() => {
@@ -107,7 +125,25 @@ export default function ComplaintFormPage() {
     form.reset(complaintFormDefaults)
     setDraftRestored(false)
     setStep(1)
+    for (const draft of attachments) {
+      if (draft.previewUrl) URL.revokeObjectURL(draft.previewUrl)
+    }
+    setAttachments([])
   }
+
+  // Preview thumbnails are blob: object URLs, which live for the life of
+  // the tab (not the component) until explicitly revoked — release
+  // whatever is still outstanding when this page unmounts. Reads through a
+  // ref (kept in sync above) rather than closing over `attachments`
+  // directly, since this cleanup must see the latest list at unmount time,
+  // not whatever it was when the effect was first set up.
+  useEffect(() => {
+    return () => {
+      for (const draft of attachmentsRef.current) {
+        if (draft.previewUrl) URL.revokeObjectURL(draft.previewUrl)
+      }
+    }
+  }, [])
 
   async function handleNext() {
     if (step === 3) {
@@ -134,16 +170,38 @@ export default function ComplaintFormPage() {
       return
     }
     setSubmitError(null)
-    try {
-      const result = await submitComplaint(data, user.uid)
-      setHasSubmitted(true)
-      clearDraft()
-      navigate(`/complaint/success/${result.referenceNumber}`)
-    } catch {
-      setSubmitError(
-        'Something went wrong while submitting your complaint. Please check your connection and try again.',
+
+    if (attachments.length > 0) {
+      setIsUploadingAttachments(true)
+      setAttachments((current) =>
+        current.map((draft) => ({ ...draft, status: 'uploading', progress: 0 })),
       )
     }
+
+    const outcome = await submitComplaintWithAttachments({
+      data,
+      attachments,
+      customerUid: user.uid,
+      getIdToken: () => user.getIdToken(),
+      onFileProgress: (fileIndex, fraction) => {
+        setAttachments((current) =>
+          current.map((draft, index) =>
+            index === fileIndex ? { ...draft, progress: fraction } : draft,
+          ),
+        )
+      },
+    })
+
+    if (!outcome.ok) {
+      setAttachments((current) => current.map((draft) => ({ ...draft, status: 'error' })))
+      setIsUploadingAttachments(false)
+      setSubmitError(outcome.message)
+      return
+    }
+
+    setHasSubmitted(true)
+    clearDraft()
+    navigate(`/complaint/success/${outcome.result.referenceNumber}`)
   }
 
   const isLastStep = step === STEP_LABELS.length
@@ -207,8 +265,14 @@ export default function ComplaintFormPage() {
         <form onSubmit={form.handleSubmit(onValidSubmit)} noValidate>
           {step === 1 && <StepCustomer />}
           {step === 2 && <StepProduct />}
-          {step === 3 && <StepComplaint />}
-          {step === 4 && <StepReview onEditStep={setStep} />}
+          {step === 3 && (
+            <StepComplaint
+              attachments={attachments}
+              onAddAttachments={handleAddAttachments}
+              onRemoveAttachment={handleRemoveAttachment}
+            />
+          )}
+          {step === 4 && <StepReview onEditStep={setStep} attachments={attachments} />}
 
           {submitError && (
             <div
@@ -234,7 +298,11 @@ export default function ComplaintFormPage() {
                 disabled={form.formState.isSubmitting || authLoading}
                 aria-busy={form.formState.isSubmitting}
               >
-                {form.formState.isSubmitting ? 'Submitting…' : 'Submit complaint'}
+                {isUploadingAttachments
+                  ? 'Uploading files…'
+                  : form.formState.isSubmitting
+                    ? 'Submitting…'
+                    : 'Submit complaint'}
               </Button>
             ) : (
               <Button type="button" onClick={handleNext}>

@@ -33,6 +33,7 @@ function baseComplaint(overrides: Partial<Complaint> = {}): Complaint {
     internalAssessment: {},
     factoryResponse: {},
     resolution: {},
+    attachments: [],
     createdAt: ts,
     updatedAt: ts,
     submittedAt: ts,

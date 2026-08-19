@@ -6,7 +6,10 @@ import tseslint from 'typescript-eslint'
 import eslintConfigPrettier from 'eslint-config-prettier'
 
 export default tseslint.config(
-  { ignores: ['dist', 'coverage', '.firebase'] },
+  // neon-backend is a separate deployable package with its own
+  // package.json/node_modules/tsconfig (see its own `npm run typecheck`
+  // and `npm test`) — not linted from the root project.
+  { ignores: ['dist', 'coverage', '.firebase', 'neon-backend'] },
   {
     files: ['**/*.{ts,tsx}'],
     extends: [

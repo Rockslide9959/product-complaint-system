@@ -34,6 +34,7 @@ function shortComplaint(): Complaint {
     internalAssessment: {},
     factoryResponse: {},
     resolution: {},
+    attachments: [],
     createdAt: ts,
     updatedAt: ts,
     submittedAt: ts,

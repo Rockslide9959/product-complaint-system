@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest'
+import { Timestamp } from 'firebase/firestore'
 import type { ComplaintSubmission } from '@/schemas/complaint.schema'
+import type { ComplaintAttachment } from '@/schemas/attachment.schema'
 import { buildComplaintPayload, toStoredComplaintDetails } from './complaints'
 
 function validSubmission(): ComplaintSubmission {
@@ -112,5 +114,32 @@ describe('buildComplaintPayload', () => {
     expect(payload.createdAt).toBeDefined()
     expect(payload.updatedAt).toBeDefined()
     expect(payload.submittedAt).toBeDefined()
+  })
+
+  it('defaults attachments to an empty array when none are given', () => {
+    const payload = buildComplaintPayload(
+      validSubmission(),
+      'uid-123',
+      'PCR-2026-ABCDEFGHIJKLMN',
+    )
+    expect(payload.attachments).toEqual([])
+  })
+
+  it('carries through a provided attachments array unchanged', () => {
+    const attachment: ComplaintAttachment = {
+      originalFileName: 'photo.jpg',
+      storageObjectKey: 'complaints/c1/11111111-1111-1111-1111-111111111111.jpg',
+      contentType: 'image/jpeg',
+      fileSizeBytes: 12345,
+      uploadedAtUtc: Timestamp.now(),
+      uploadedByUserId: 'uid-123',
+    }
+    const payload = buildComplaintPayload(
+      validSubmission(),
+      'uid-123',
+      'PCR-2026-ABCDEFGHIJKLMN',
+      [attachment],
+    )
+    expect(payload.attachments).toEqual([attachment])
   })
 })

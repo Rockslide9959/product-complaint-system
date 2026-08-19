@@ -42,3 +42,7 @@ serviceAccountKey.json
 
 # Test coverage
 coverage/
+
+# Neon CLI local state / build output for the attachments backend
+neon-backend/.neon/
+neon-backend/dist/

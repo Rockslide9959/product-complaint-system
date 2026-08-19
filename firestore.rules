@@ -156,6 +156,65 @@ service cloud.firestore {
           (!('additionalComments' in fr) || isOptionalString(fr.additionalComments, 2000));
       }
 
+      // Supporting-evidence attachment metadata. The actual file bytes live
+      // in Neon Object Storage, not here — this only validates the pointer
+      // record. Limits mirror src/lib/attachments/constants.ts; keep both
+      // in sync by hand if either changes (rules can't import that file).
+      //
+      // Deliberately minimal, and deliberately NOT summing fileSizeBytes
+      // across the array to prove the 50MB combined limit. Both choices
+      // trace back to the same real, hard constraint, confirmed
+      // empirically against the emulator: Firestore Rules has no
+      // loop/reduce construct and a genuinely limited (documented as 1000)
+      // per-request expression-evaluation budget. Several more thorough
+      // versions of this function — an unrolled manual sum, matches()-based
+      // (regex) key validation, exact-key-shape hasOnly()/hasAll(),
+      // a content-type allow-list, an upload-timestamp bound — each
+      // reliably blew past that budget once a create actually carried 5
+      // fully-populated attachments (this function runs once per
+      // attachment, up to 5 times per create — see attachmentValidAt).
+      //
+      // What's left is the subset that earns its cost:
+      //  - required fields are present (hasAll only — not hasOnly, so
+      //    stray extra fields on an attachment aren't policed; unlike the
+      //    top-level complaint object, an attachment has nothing
+      //    meaningful to smuggle in);
+      //  - the split()-based folder check is what stops a write from
+      //    associating another complaint's storage key with this one —
+      //    the actual path-traversal / cross-complaint defense;
+      //  - the per-file size bound is the real 10MB limit. Count is
+      //    separately capped at exactly MAX_COMBINED_SIZE_BYTES /
+      //    MAX_FILE_SIZE_BYTES (5) in validAttachments() below, which makes
+      //    the 50MB combined limit a mathematical consequence of the
+      //    per-file limit instead of something that needs computing;
+      //  - uploadedByUserId must match the authenticated writer.
+      // Content-type and upload-timestamp validity are enforced upstream
+      // instead: the Neon Function rejects an unsupported type before
+      // minting a presigned URL and re-verifies the real magic bytes after
+      // upload (see neon-backend/functions/attachments.ts) — Firestore
+      // rules don't need to repeat that check on the metadata to keep the
+      // guarantee real.
+      function validAttachment(a) {
+        let keyParts = a.storageObjectKey.split('/');
+        return a.keys().hasAll(['originalFileName', 'storageObjectKey', 'contentType', 'fileSizeBytes', 'uploadedAtUtc', 'uploadedByUserId']) &&
+          keyParts.size() == 3 &&
+          keyParts[0] == 'complaints' &&
+          keyParts[1] == complaintId &&
+          a.fileSizeBytes is int && a.fileSizeBytes >= 1 && a.fileSizeBytes <= 10485760 &&
+          a.uploadedByUserId == request.auth.uid;
+      }
+
+      function attachmentValidAt(a, i) {
+        return a.size() <= i || validAttachment(a[i]);
+      }
+
+      function validAttachments(a) {
+        return a is list &&
+          a.size() <= 5 &&
+          attachmentValidAt(a, 0) && attachmentValidAt(a, 1) && attachmentValidAt(a, 2) &&
+          attachmentValidAt(a, 3) && attachmentValidAt(a, 4);
+      }
+
       function validResolution(r) {
         return r.keys().hasOnly(['resolutionSummary', 'resolutionType', 'customerAcceptedResolution', 'resolutionDate', 'resolvedBy', 'closingComments']) &&
           (!('resolutionType' in r) || r.resolutionType in ['refund', 'credit', 'replacement', 'repair', 'technical_assistance', 'apology', 'no_fault_found', 'other']) &&
@@ -175,12 +234,12 @@ service cloud.firestore {
         request.resource.data.keys().hasOnly([
           'referenceNumber', 'customerUid', 'customer', 'product', 'complaint',
           'status', 'priority', 'internalAssessment', 'factoryResponse', 'resolution',
-          'createdAt', 'updatedAt', 'submittedAt'
+          'attachments', 'createdAt', 'updatedAt', 'submittedAt'
         ]) &&
         request.resource.data.keys().hasAll([
           'referenceNumber', 'customerUid', 'customer', 'product', 'complaint',
           'status', 'priority', 'internalAssessment', 'factoryResponse', 'resolution',
-          'createdAt', 'updatedAt', 'submittedAt'
+          'attachments', 'createdAt', 'updatedAt', 'submittedAt'
         ]) &&
         request.resource.data.customerUid == request.auth.uid &&
         request.resource.data.referenceNumber is string &&
@@ -193,6 +252,7 @@ service cloud.firestore {
         isEmptyMap(request.resource.data.internalAssessment) &&
         isEmptyMap(request.resource.data.factoryResponse) &&
         isEmptyMap(request.resource.data.resolution) &&
+        validAttachments(request.resource.data.attachments) &&
         request.resource.data.createdAt == request.time &&
         request.resource.data.updatedAt == request.time &&
         request.resource.data.submittedAt == request.time;

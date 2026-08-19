@@ -7,6 +7,8 @@ import { TextAreaField } from '@/components/ui/TextAreaField'
 import { SelectField } from '@/components/ui/SelectField'
 import { RadioGroupField } from '@/components/ui/RadioGroupField'
 import { EvidenceLinksField } from './EvidenceLinksField'
+import { SupportingEvidenceField } from './SupportingEvidenceField'
+import type { AttachmentDraft } from './attachmentDraft'
 
 const categoryOptions = complaintCategoryValues.map((value) => ({
   value,
@@ -18,7 +20,17 @@ const YES_NO_OPTIONS = [
   { value: 'false', label: 'No' },
 ]
 
-export function StepComplaint() {
+interface StepComplaintProps {
+  attachments: AttachmentDraft[]
+  onAddAttachments: (drafts: AttachmentDraft[]) => void
+  onRemoveAttachment: (id: string) => void
+}
+
+export function StepComplaint({
+  attachments,
+  onAddAttachments,
+  onRemoveAttachment,
+}: StepComplaintProps) {
   const {
     register,
     control,
@@ -133,6 +145,12 @@ export function StepComplaint() {
       )}
 
       <EvidenceLinksField />
+
+      <SupportingEvidenceField
+        attachments={attachments}
+        onAdd={onAddAttachments}
+        onRemove={onRemoveAttachment}
+      />
     </div>
   )
 }

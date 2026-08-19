@@ -25,6 +25,7 @@ import {
   getDocs,
   serverTimestamp,
   setDoc,
+  Timestamp,
   updateDoc,
 } from 'firebase/firestore'
 
@@ -101,6 +102,7 @@ function validComplaintPayload(
     internalAssessment: {},
     factoryResponse: {},
     resolution: {},
+    attachments: [],
     createdAt: serverTimestamp(),
     updatedAt: serverTimestamp(),
     submittedAt: serverTimestamp(),
@@ -115,6 +117,26 @@ async function seedComplaint(id: string, overrides: Record<string, unknown> = {}
       validComplaintPayload('seed-customer-uid', overrides),
     )
   })
+}
+
+function validAttachment(
+  complaintId: string,
+  customerUid: string,
+  overrides: Record<string, unknown> = {},
+) {
+  return {
+    originalFileName: 'photo.jpg',
+    storageObjectKey: `complaints/${complaintId}/11111111-1111-1111-1111-111111111111.jpg`,
+    contentType: 'image/jpeg',
+    fileSizeBytes: 1000,
+    // A concrete Timestamp, not serverTimestamp() — Firestore does not
+    // support the serverTimestamp() sentinel nested inside an array
+    // element, which is exactly how real attachment metadata is built
+    // (see uploadAttachments.ts).
+    uploadedAtUtc: Timestamp.now(),
+    uploadedByUserId: customerUid,
+    ...overrides,
+  }
 }
 
 async function seedStaffUser(uid: string, overrides: Record<string, unknown> = {}) {
@@ -226,6 +248,137 @@ describe('complaint creation — anonymous customers', () => {
     const ctx = signedOut()
     await assertFails(
       setDoc(doc(ctx.firestore(), 'complaints', 'c1'), validComplaintPayload('anyone')),
+    )
+  })
+})
+
+describe('complaint creation — attachments', () => {
+  it('accepts a create with a valid single attachment', async () => {
+    const ctx = anonymousCustomer('customer-1')
+    await assertSucceeds(
+      setDoc(
+        doc(ctx.firestore(), 'complaints', 'c1'),
+        validComplaintPayload('customer-1', {
+          attachments: [validAttachment('c1', 'customer-1')],
+        }),
+      ),
+    )
+  })
+
+  it('accepts a create with an empty attachments array (no files selected)', async () => {
+    const ctx = anonymousCustomer('customer-1')
+    await assertSucceeds(
+      setDoc(
+        doc(ctx.firestore(), 'complaints', 'c1'),
+        validComplaintPayload('customer-1', { attachments: [] }),
+      ),
+    )
+  })
+
+  it('accepts the maximum of 5 attachments at exactly 10 MB each (50 MB combined, at the boundary)', async () => {
+    const ctx = anonymousCustomer('customer-1')
+    const fiveTenMbFiles = Array.from({ length: 5 }, () =>
+      validAttachment('c1', 'customer-1', { fileSizeBytes: 10 * 1024 * 1024 }),
+    )
+    await assertSucceeds(
+      setDoc(
+        doc(ctx.firestore(), 'complaints', 'c1'),
+        validComplaintPayload('customer-1', { attachments: fiveTenMbFiles }),
+      ),
+    )
+  })
+
+  it('rejects a single attachment over the 10 MB per-file limit', async () => {
+    const ctx = anonymousCustomer('customer-1')
+    await assertFails(
+      setDoc(
+        doc(ctx.firestore(), 'complaints', 'c1'),
+        validComplaintPayload('customer-1', {
+          attachments: [
+            validAttachment('c1', 'customer-1', { fileSizeBytes: 10 * 1024 * 1024 + 1 }),
+          ],
+        }),
+      ),
+    )
+  })
+
+  // There is deliberately no "combined size > 50MB with several
+  // individually-under-10MB files" rules test: with the count capped at 5
+  // and each file capped at 10MB, that combination is mathematically
+  // impossible to construct (5 * 10MB == 50MB exactly) — see the comment
+  // above validAttachment() in firestore.rules for why the rules prove the
+  // combined limit this way instead of summing. The "combined too large"
+  // *user-facing* scenario is covered client-side instead, in
+  // src/lib/attachments/validation.test.ts.
+
+  it('rejects more than 5 attachments, even though each individually fits the per-file limit', async () => {
+    const ctx = anonymousCustomer('customer-1')
+    const sixFiles = Array.from({ length: 6 }, () =>
+      validAttachment('c1', 'customer-1', { fileSizeBytes: 1000 }),
+    )
+    await assertFails(
+      setDoc(
+        doc(ctx.firestore(), 'complaints', 'c1'),
+        validComplaintPayload('customer-1', { attachments: sixFiles }),
+      ),
+    )
+  })
+
+  it('rejects a storage key pointing at a different complaint (cross-complaint / path traversal attempt)', async () => {
+    const ctx = anonymousCustomer('customer-1')
+    await assertFails(
+      setDoc(
+        doc(ctx.firestore(), 'complaints', 'c1'),
+        validComplaintPayload('customer-1', {
+          attachments: [validAttachment('some-other-complaint-id', 'customer-1')],
+        }),
+      ),
+    )
+  })
+
+  // There is deliberately no rules-level "rejects an unsupported content
+  // type" test: content-type enforcement was cut from validAttachment() to
+  // stay under Firestore's real per-request expression budget (see the
+  // comment above validAttachment() in firestore.rules) and lives entirely
+  // in the Neon Function's upload path instead — covered by
+  // neon-backend/functions/attachments.test.ts ("rejects an unsupported
+  // content type") and src/lib/attachments/validation.test.ts.
+
+  it('rejects an attachment claiming a different uploader than the authenticated customer', async () => {
+    const ctx = anonymousCustomer('customer-1')
+    await assertFails(
+      setDoc(
+        doc(ctx.firestore(), 'complaints', 'c1'),
+        validComplaintPayload('customer-1', {
+          attachments: [validAttachment('c1', 'someone-else')],
+        }),
+      ),
+    )
+  })
+
+  it('rejects an attachment missing a required field', async () => {
+    const ctx = anonymousCustomer('customer-1')
+    const incomplete = validAttachment('c1', 'customer-1') as Record<string, unknown>
+    delete incomplete['contentType']
+    await assertFails(
+      setDoc(
+        doc(ctx.firestore(), 'complaints', 'c1'),
+        validComplaintPayload('customer-1', { attachments: [incomplete] }),
+      ),
+    )
+  })
+})
+
+describe('complaint updates — staff cannot touch attachments', () => {
+  it('rejects a staff update that tries to add attachments after creation', async () => {
+    await seedComplaint('c1')
+    await seedStaffUser('staff-1')
+    const ctx = staffSession('staff-1')
+    await assertFails(
+      updateDoc(doc(ctx.firestore(), 'complaints', 'c1'), {
+        attachments: [validAttachment('c1', 'seed-customer-uid')],
+        updatedAt: serverTimestamp(),
+      }),
     )
   })
 })

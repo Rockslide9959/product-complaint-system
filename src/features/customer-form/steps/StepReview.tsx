@@ -3,6 +3,8 @@ import type { ComplaintSubmission } from '@/schemas/complaint.schema'
 import { complaintCategoryLabels, preferredContactMethodSchema } from '@/schemas/enums'
 import { branding } from '@/config/branding'
 import { CheckboxField } from '@/components/ui/CheckboxField'
+import { formatFileSize } from '@/lib/attachments/constants'
+import type { AttachmentDraft } from './attachmentDraft'
 
 interface SummaryRow {
   label: string
@@ -44,9 +46,10 @@ function SummarySection({
 
 interface StepReviewProps {
   onEditStep: (step: number) => void
+  attachments: AttachmentDraft[]
 }
 
-export function StepReview({ onEditStep }: StepReviewProps) {
+export function StepReview({ onEditStep, attachments }: StepReviewProps) {
   const {
     register,
     watch,
@@ -149,6 +152,33 @@ export function StepReview({ onEditStep }: StepReviewProps) {
           },
         ]}
       />
+
+      <div className="rounded-md border border-slate-200 p-4">
+        <div className="flex items-center justify-between">
+          <h3 className="text-sm font-semibold text-slate-900">Supporting evidence</h3>
+          <button
+            type="button"
+            onClick={() => onEditStep(3)}
+            className="text-sm font-medium text-brand-primary hover:underline"
+          >
+            Edit
+          </button>
+        </div>
+        {attachments.length === 0 ? (
+          <p className="mt-2 text-sm text-slate-500">No files attached.</p>
+        ) : (
+          <ul className="mt-2 space-y-1">
+            {attachments.map((draft) => (
+              <li key={draft.id} className="text-sm text-slate-900">
+                {draft.file.name}{' '}
+                <span className="text-slate-500">
+                  ({formatFileSize(draft.file.size)})
+                </span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
 
       <div>
         <h3 className="text-sm font-semibold text-slate-900">Privacy and consent</h3>

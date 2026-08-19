@@ -3,6 +3,7 @@ import { StatusBadge } from '@/components/ui/StatusBadge'
 import { PriorityBadge } from '@/components/ui/PriorityBadge'
 import { useComplaintDetail } from './useComplaintDetail'
 import { ComplaintOverviewSection } from './sections/ComplaintOverviewSection'
+import { AttachmentsSection } from './sections/AttachmentsSection'
 import { InternalManagementSection } from './sections/InternalManagementSection'
 import { FactoryResponseSection } from './sections/FactoryResponseSection'
 import { ResolutionSection } from './sections/ResolutionSection'
@@ -67,6 +68,7 @@ function ComplaintDetailContent({ complaintId }: { complaintId: string }) {
           <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
             <div className="space-y-4 lg:col-span-2">
               <ComplaintOverviewSection complaint={complaint} />
+              <AttachmentsSection complaint={complaint} />
               <InternalManagementSection complaint={complaint} />
               <FactoryResponseSection complaint={complaint} />
               <ResolutionSection complaint={complaint} />
