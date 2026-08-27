@@ -4,6 +4,7 @@ import {
   computeStats,
   defaultFilters,
   filterComplaints,
+  partitionByCompletion,
   sortComplaints,
   type DashboardFilters,
   type SortOption,
@@ -20,10 +21,10 @@ export default function DashboardPage() {
   const [sort, setSort] = useState<SortOption>('newest')
 
   const stats = useMemo(() => computeStats(complaints), [complaints])
-  const visibleComplaints = useMemo(
-    () => sortComplaints(filterComplaints(complaints, filters), sort),
-    [complaints, filters, sort],
-  )
+  const { active: activeComplaints, completed: completedComplaints } = useMemo(() => {
+    const visible = sortComplaints(filterComplaints(complaints, filters), sort)
+    return partitionByCompletion(visible)
+  }, [complaints, filters, sort])
 
   function toggleUrgentOnly() {
     setFilters((prev) => ({ ...prev, urgentOnly: !prev.urgentOnly }))
@@ -72,9 +73,27 @@ export default function DashboardPage() {
             </p>
           </div>
         ) : (
-          <ComplaintList complaints={visibleComplaints} />
+          <ComplaintList complaints={activeComplaints} />
         )}
       </div>
+
+      {!isLoading && !error && completedComplaints.length > 0 && (
+        <div className="mt-10">
+          <h2 className="text-lg font-semibold text-slate-900">
+            Completed complaints
+            <span className="ml-2 text-sm font-normal text-slate-500">
+              {completedComplaints.length}
+            </span>
+          </h2>
+          <p className="mt-1 text-sm text-slate-600">
+            Complaints staff have marked as complete. They stay here for reference and can
+            be reopened from the complaint page.
+          </p>
+          <div className="mt-4">
+            <ComplaintList complaints={completedComplaints} />
+          </div>
+        </div>
+      )}
 
       <NewComplaintToast complaints={newlyArrived} onDismiss={dismissNewlyArrived} />
     </div>

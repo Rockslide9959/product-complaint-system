@@ -2,6 +2,7 @@ import { Link, useParams } from 'react-router-dom'
 import { StatusBadge } from '@/components/ui/StatusBadge'
 import { PriorityBadge } from '@/components/ui/PriorityBadge'
 import { useComplaintDetail } from './useComplaintDetail'
+import { CompletionControl } from './sections/CompletionControl'
 import { ComplaintOverviewSection } from './sections/ComplaintOverviewSection'
 import { AttachmentsSection } from './sections/AttachmentsSection'
 import { InternalManagementSection } from './sections/InternalManagementSection'
@@ -64,6 +65,10 @@ function ComplaintDetailContent({ complaintId }: { complaintId: string }) {
             </div>
             <PdfExportButton complaint={complaint} />
           </header>
+
+          <div className="mb-4">
+            <CompletionControl complaint={complaint} />
+          </div>
 
           <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
             <div className="space-y-4 lg:col-span-2">

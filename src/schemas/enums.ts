@@ -105,6 +105,8 @@ export const historyEventTypeValues = [
   'factory_response_updated',
   'resolution_added',
   'complaint_closed',
+  'complaint_completed',
+  'complaint_reopened',
 ] as const
 export const historyEventTypeSchema = z.enum(historyEventTypeValues)
 export type HistoryEventType = z.infer<typeof historyEventTypeSchema>

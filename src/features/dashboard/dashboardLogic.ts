@@ -116,6 +116,24 @@ export function filterComplaints(
   })
 }
 
+/**
+ * Splits complaints into the ones staff have marked complete and everything
+ * else. The dashboard shows these as two separate sections — a completed
+ * complaint doesn't disappear, it just moves out of the main working list.
+ */
+export function partitionByCompletion(complaints: Complaint[]): {
+  active: Complaint[]
+  completed: Complaint[]
+} {
+  const active: Complaint[] = []
+  const completed: Complaint[] = []
+  for (const complaint of complaints) {
+    if (complaint.completed) completed.push(complaint)
+    else active.push(complaint)
+  }
+  return { active, completed }
+}
+
 export type SortOption = 'newest' | 'oldest' | 'priority'
 
 const PRIORITY_RANK: Record<Priority, number> = { urgent: 4, high: 3, normal: 2, low: 1 }

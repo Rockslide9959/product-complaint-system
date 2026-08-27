@@ -1,5 +1,6 @@
 import {
   collection,
+  deleteField,
   doc,
   onSnapshot,
   orderBy,
@@ -110,6 +111,34 @@ export async function saveInternalManagement(
     updatedAt: serverTimestamp(),
   })
   appendHistoryEvents(batch, complaintId, historyEvents)
+  await batch.commit()
+}
+
+/**
+ * Flips the staff-only "completed" archive flag on a complaint (see
+ * complaint.schema.ts). Marking complete stamps who/when; reopening clears
+ * both. Either way an audit-history event is appended in the same batch.
+ */
+export async function setComplaintCompletion(
+  complaintId: string,
+  completed: boolean,
+  staff: { uid: string; displayName: string },
+): Promise<void> {
+  const batch = writeBatch(db)
+  batch.update(doc(db, 'complaints', complaintId), {
+    completed,
+    completedAt: completed ? serverTimestamp() : deleteField(),
+    completedByName: completed ? staff.displayName : deleteField(),
+    updatedAt: serverTimestamp(),
+  })
+  appendHistoryEvents(batch, complaintId, [
+    {
+      type: completed ? 'complaint_completed' : 'complaint_reopened',
+      description: completed ? 'Complaint marked as complete' : 'Complaint reopened',
+      staffUid: staff.uid,
+      staffDisplayName: staff.displayName,
+    },
+  ])
   await batch.commit()
 }
 

@@ -31,6 +31,7 @@ function shortComplaint(): Complaint {
     },
     status: 'new',
     priority: 'normal',
+    completed: false,
     internalAssessment: {},
     factoryResponse: {},
     resolution: {},

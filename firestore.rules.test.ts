@@ -20,6 +20,7 @@ import {
 import {
   collection,
   deleteDoc,
+  deleteField,
   doc,
   getDoc,
   getDocs,
@@ -497,6 +498,81 @@ describe('complaint updates — staff', () => {
     await seedStaffUser('staff-1')
     const ctx = staffSession('staff-1')
     await assertFails(deleteDoc(doc(ctx.firestore(), 'complaints', 'c1')))
+  })
+})
+
+describe('complaint updates — completion flag', () => {
+  it('allows an active staff member to mark a complaint complete', async () => {
+    await seedComplaint('c1')
+    await seedStaffUser('staff-1')
+    const ctx = staffSession('staff-1')
+    await assertSucceeds(
+      updateDoc(doc(ctx.firestore(), 'complaints', 'c1'), {
+        completed: true,
+        completedAt: serverTimestamp(),
+        completedByName: 'Staff Person',
+        updatedAt: serverTimestamp(),
+      }),
+    )
+  })
+
+  it('allows an active staff member to reopen a completed complaint', async () => {
+    await seedComplaint('c1', {
+      completed: true,
+      completedAt: Timestamp.now(),
+      completedByName: 'Staff Person',
+    })
+    await seedStaffUser('staff-1')
+    const ctx = staffSession('staff-1')
+    await assertSucceeds(
+      updateDoc(doc(ctx.firestore(), 'complaints', 'c1'), {
+        completed: false,
+        completedAt: deleteField(),
+        completedByName: deleteField(),
+        updatedAt: serverTimestamp(),
+      }),
+    )
+  })
+
+  it('rejects a completedAt that is not the server timestamp', async () => {
+    await seedComplaint('c1')
+    await seedStaffUser('staff-1')
+    const ctx = staffSession('staff-1')
+    await assertFails(
+      updateDoc(doc(ctx.firestore(), 'complaints', 'c1'), {
+        completed: true,
+        completedAt: Timestamp.fromDate(new Date('2020-01-01')),
+        updatedAt: serverTimestamp(),
+      }),
+    )
+  })
+
+  it('rejects a non-boolean completed value', async () => {
+    await seedComplaint('c1')
+    await seedStaffUser('staff-1')
+    const ctx = staffSession('staff-1')
+    await assertFails(
+      updateDoc(doc(ctx.firestore(), 'complaints', 'c1'), {
+        completed: 'yes',
+        updatedAt: serverTimestamp(),
+      }),
+    )
+  })
+
+  it('still allows an unrelated internal-management edit on an already-completed complaint', async () => {
+    await seedComplaint('c1', {
+      completed: true,
+      completedAt: Timestamp.now(),
+      completedByName: 'Staff Person',
+    })
+    await seedStaffUser('staff-1')
+    const ctx = staffSession('staff-1')
+    await assertSucceeds(
+      updateDoc(doc(ctx.firestore(), 'complaints', 'c1'), {
+        internalAssessment: { internalNotes: 'Follow-up note after completion' },
+        updatedAt: serverTimestamp(),
+      }),
+    )
   })
 })
 

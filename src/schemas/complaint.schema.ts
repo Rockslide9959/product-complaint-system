@@ -7,6 +7,7 @@ import {
   complaintDetailsSchema,
   complaintDetailsFormSchema,
 } from './complaintDetails.schema'
+import { optionalTrimmed } from './shared'
 import { internalAssessmentSchema } from './internalAssessment.schema'
 import { factoryResponseSchema } from './factoryResponse.schema'
 import { resolutionSchema } from './resolution.schema'
@@ -27,6 +28,13 @@ export const complaintSchema = z.object({
   factoryResponse: factoryResponseSchema,
   resolution: resolutionSchema,
   attachments: z.array(complaintAttachmentSchema).max(MAX_ATTACHMENT_COUNT).default([]),
+  // Staff-set "this complaint is done" flag. Independent of `status` — it's
+  // a simple archive toggle that moves the complaint into the dashboard's
+  // "Completed" section without disappearing. Absent on complaints created
+  // before this feature and on freshly-submitted ones.
+  completed: z.boolean().default(false),
+  completedAt: z.instanceof(Timestamp).optional(),
+  completedByName: optionalTrimmed(150),
   createdAt: z.instanceof(Timestamp),
   updatedAt: z.instanceof(Timestamp),
   submittedAt: z.instanceof(Timestamp),

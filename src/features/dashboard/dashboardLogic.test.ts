@@ -7,6 +7,7 @@ import {
   defaultFilters,
   filterComplaints,
   hasActiveFilters,
+  partitionByCompletion,
   sortComplaints,
 } from './dashboardLogic'
 
@@ -21,6 +22,7 @@ function makeComplaint(overrides: {
   productName?: string
   sku?: string
   createdAt?: Date
+  completed?: boolean
 }): Complaint {
   counter += 1
   const createdAt = Timestamp.fromDate(
@@ -51,6 +53,7 @@ function makeComplaint(overrides: {
     },
     status: overrides.status ?? 'new',
     priority: overrides.priority ?? 'normal',
+    completed: overrides.completed ?? false,
     internalAssessment: {},
     factoryResponse: {},
     resolution: {},
@@ -218,6 +221,37 @@ describe('sortComplaints', () => {
     const original = [...complaints]
     sortComplaints(complaints, 'newest')
     expect(complaints).toEqual(original)
+  })
+})
+
+describe('partitionByCompletion', () => {
+  it('separates completed complaints from active ones', () => {
+    const complaints = [
+      makeComplaint({ referenceNumber: 'ACTIVE-1' }),
+      makeComplaint({ referenceNumber: 'DONE-1', completed: true }),
+      makeComplaint({ referenceNumber: 'ACTIVE-2' }),
+      makeComplaint({ referenceNumber: 'DONE-2', completed: true }),
+    ]
+    const { active, completed } = partitionByCompletion(complaints)
+    expect(active.map((c) => c.referenceNumber)).toEqual(['ACTIVE-1', 'ACTIVE-2'])
+    expect(completed.map((c) => c.referenceNumber)).toEqual(['DONE-1', 'DONE-2'])
+  })
+
+  it('preserves the incoming order within each bucket', () => {
+    const complaints = [
+      makeComplaint({ referenceNumber: 'B', completed: true }),
+      makeComplaint({ referenceNumber: 'A', completed: true }),
+    ]
+    expect(
+      partitionByCompletion(complaints).completed.map((c) => c.referenceNumber),
+    ).toEqual(['B', 'A'])
+  })
+
+  it('returns everything as active when nothing is completed', () => {
+    const complaints = [makeComplaint({}), makeComplaint({})]
+    const { active, completed } = partitionByCompletion(complaints)
+    expect(active).toHaveLength(2)
+    expect(completed).toHaveLength(0)
   })
 })
 

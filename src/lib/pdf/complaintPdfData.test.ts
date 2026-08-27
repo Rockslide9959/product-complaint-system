@@ -30,6 +30,7 @@ function baseComplaint(overrides: Partial<Complaint> = {}): Complaint {
     },
     status: 'new',
     priority: 'normal',
+    completed: false,
     internalAssessment: {},
     factoryResponse: {},
     resolution: {},

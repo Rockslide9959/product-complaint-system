@@ -13,6 +13,8 @@ const eventLabels: Record<HistoryEventType, string> = {
   factory_response_updated: 'Factory response updated',
   resolution_added: 'Resolution added',
   complaint_closed: 'Complaint closed',
+  complaint_completed: 'Marked as complete',
+  complaint_reopened: 'Reopened',
 }
 
 interface TimelineItem {

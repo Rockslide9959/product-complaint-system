@@ -225,6 +225,19 @@ service cloud.firestore {
           (!('closingComments' in r) || isOptionalString(r.closingComments, 2000));
       }
 
+      // Staff-set archive flag (see complaint.schema.ts). `completed` must
+      // stay a bool; when `completedAt` is written it must be the server
+      // time (marking complete), and it may also be cleared (reopening) —
+      // but an update that doesn't touch it must leave the stored value
+      // alone, so the check only fires when completedAt is in affectedKeys.
+      function validCompletion(after, touched) {
+        return (!('completed' in after) || after.completed is bool) &&
+          (!touched.hasAny(['completedAt']) ||
+            !('completedAt' in after) ||
+            after.completedAt == request.time) &&
+          (!('completedByName' in after) || isOptionalString(after.completedByName, 150));
+      }
+
       // A customer may create their own complaint, and only in this exact
       // "freshly submitted" shape — status/priority forced to their defaults,
       // and every staff-only section forced empty. This is what stops a
@@ -265,13 +278,18 @@ service cloud.firestore {
       // are permanently immutable once written.
       allow update: if isActiveStaff() &&
         request.resource.data.diff(resource.data).affectedKeys().hasOnly([
-          'status', 'priority', 'internalAssessment', 'factoryResponse', 'resolution', 'updatedAt'
+          'status', 'priority', 'internalAssessment', 'factoryResponse', 'resolution',
+          'completed', 'completedAt', 'completedByName', 'updatedAt'
         ]) &&
         request.resource.data.status in ['new', 'under_review', 'awaiting_customer_info', 'awaiting_factory_response', 'in_progress', 'resolved', 'closed', 'rejected'] &&
         request.resource.data.priority in ['low', 'normal', 'high', 'urgent'] &&
         validInternalAssessment(request.resource.data.internalAssessment) &&
         validFactoryResponse(request.resource.data.factoryResponse) &&
         validResolution(request.resource.data.resolution) &&
+        validCompletion(
+          request.resource.data,
+          request.resource.data.diff(resource.data).affectedKeys()
+        ) &&
         request.resource.data.updatedAt == request.time;
 
       // No client — staff included — may delete a complaint.
@@ -289,7 +307,8 @@ service cloud.firestore {
           request.resource.data.keys().hasAll(['type', 'description', 'timestamp']) &&
           request.resource.data.type in [
             'complaint_submitted', 'status_changed', 'priority_changed', 'assignment_changed',
-            'factory_response_updated', 'resolution_added', 'complaint_closed'
+            'factory_response_updated', 'resolution_added', 'complaint_closed',
+            'complaint_completed', 'complaint_reopened'
           ] &&
           isNonEmptyString(request.resource.data.description, 1000) &&
           request.resource.data.timestamp == request.time &&
