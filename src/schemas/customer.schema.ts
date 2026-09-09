@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { preferredContactMethodSchema } from './enums'
+import { preferredContactMethodSchema, regionSchema } from './enums'
 import { optionalTrimmed } from './shared'
 
 export const customerDetailsSchema = z.object({
@@ -9,6 +9,11 @@ export const customerDetailsSchema = z.object({
   preferredContactMethod: preferredContactMethodSchema,
   companyName: optionalTrimmed(150),
   location: optionalTrimmed(150),
+  // Province the complaint relates to. Optional, and '' is allowed so the
+  // form's unselected dropdown validates — a blank value is stripped before
+  // the Firestore write (see lib/firestore/removeUndefined.ts), exactly like
+  // the other optional customer fields.
+  region: z.union([regionSchema, z.literal('')]).optional(),
 })
 
 export type CustomerDetails = z.infer<typeof customerDetailsSchema>

@@ -94,14 +94,15 @@ service cloud.firestore {
 
     match /complaints/{complaintId} {
       function validCustomer(c) {
-        return c.keys().hasOnly(['name', 'email', 'phone', 'preferredContactMethod', 'companyName', 'location']) &&
+        return c.keys().hasOnly(['name', 'email', 'phone', 'preferredContactMethod', 'companyName', 'location', 'region']) &&
           c.keys().hasAll(['name', 'email', 'phone', 'preferredContactMethod']) &&
           isNonEmptyString(c.name, 120) &&
           isNonEmptyString(c.email, 200) &&
           isNonEmptyString(c.phone, 30) &&
           c.preferredContactMethod in ['email', 'phone'] &&
           (!('companyName' in c) || isOptionalString(c.companyName, 150)) &&
-          (!('location' in c) || isOptionalString(c.location, 150));
+          (!('location' in c) || isOptionalString(c.location, 150)) &&
+          (!('region' in c) || c.region in ['western_cape', 'eastern_cape', 'gauteng', 'free_state', 'limpopo', 'kwazulu_natal']);
       }
 
       function validProduct(p) {

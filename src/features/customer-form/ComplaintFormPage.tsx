@@ -34,6 +34,7 @@ const STEP_FIELDS: Record<number, Path<ComplaintSubmission>[]> = {
     'customer.phone',
     'customer.preferredContactMethod',
     'customer.companyName',
+    'customer.region',
     'customer.location',
   ],
   2: [

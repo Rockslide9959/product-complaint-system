@@ -2,6 +2,7 @@ import type { Complaint } from '@/schemas/complaint.schema'
 import {
   complaintCategoryLabels,
   complaintStatusLabels,
+  regionLabels,
   resolutionTypeLabels,
   type ComplaintConfirmed,
 } from '@/schemas/enums'
@@ -64,7 +65,11 @@ export function buildComplaintPdfData(
         value: complaint.customer.preferredContactMethod === 'email' ? 'Email' : 'Phone',
       },
       { label: 'Company', value: textOrDash(complaint.customer.companyName) },
-      { label: 'Location', value: textOrDash(complaint.customer.location) },
+      {
+        label: 'Province / region',
+        value: complaint.customer.region ? regionLabels[complaint.customer.region] : '—',
+      },
+      { label: 'Town / city', value: textOrDash(complaint.customer.location) },
     ],
   })
 

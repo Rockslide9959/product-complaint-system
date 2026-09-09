@@ -1,7 +1,14 @@
 import { useFormContext } from 'react-hook-form'
 import type { ComplaintSubmission } from '@/schemas/complaint.schema'
+import { regionLabels, regionValues } from '@/schemas/enums'
 import { TextField } from '@/components/ui/TextField'
+import { SelectField } from '@/components/ui/SelectField'
 import { RadioGroupField } from '@/components/ui/RadioGroupField'
+
+const regionOptions = regionValues.map((value) => ({
+  value,
+  label: regionLabels[value],
+}))
 
 export function StepCustomer() {
   const {
@@ -62,8 +69,16 @@ export function StepCustomer() {
         error={errors.customer?.companyName?.message}
         {...register('customer.companyName')}
       />
+      <SelectField
+        label="Province / region"
+        hint="Optional"
+        placeholder="Select a province"
+        options={regionOptions}
+        error={errors.customer?.region?.message}
+        {...register('customer.region')}
+      />
       <TextField
-        label="Location / region"
+        label="Town / city"
         hint="Optional"
         error={errors.customer?.location?.message}
         {...register('customer.location')}

@@ -1,6 +1,10 @@
 import { useFormContext } from 'react-hook-form'
 import type { ComplaintSubmission } from '@/schemas/complaint.schema'
-import { complaintCategoryLabels, preferredContactMethodSchema } from '@/schemas/enums'
+import {
+  complaintCategoryLabels,
+  preferredContactMethodSchema,
+  regionLabels,
+} from '@/schemas/enums'
 import { branding } from '@/config/branding'
 import { CheckboxField } from '@/components/ui/CheckboxField'
 import { formatFileSize } from '@/lib/attachments/constants'
@@ -87,7 +91,11 @@ export function StepReview({ onEditStep, attachments }: StepReviewProps) {
                 : '',
           },
           { label: 'Company', value: values.customer?.companyName ?? '' },
-          { label: 'Location', value: values.customer?.location ?? '' },
+          {
+            label: 'Province / region',
+            value: values.customer?.region ? regionLabels[values.customer.region] : '',
+          },
+          { label: 'Town / city', value: values.customer?.location ?? '' },
         ]}
       />
 

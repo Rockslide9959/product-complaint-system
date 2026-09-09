@@ -23,8 +23,14 @@ export interface DashboardStats {
 }
 
 export function computeStats(complaints: Complaint[]): DashboardStats {
+  // The stat tiles count only complaints that are still active work. Once
+  // staff mark a complaint complete it drops out of every tile — including
+  // the headline total — so the numbers up top always reflect what's left
+  // to deal with, and they tick down the moment a complaint is completed.
+  const activeComplaints = complaints.filter((complaint) => !complaint.completed)
+
   const stats: DashboardStats = {
-    total: complaints.length,
+    total: activeComplaints.length,
     open: 0,
     inProgress: 0,
     awaitingFactoryResponse: 0,
@@ -32,7 +38,7 @@ export function computeStats(complaints: Complaint[]): DashboardStats {
     urgent: 0,
   }
 
-  for (const complaint of complaints) {
+  for (const complaint of activeComplaints) {
     if (OPEN_STATUSES.includes(complaint.status)) stats.open += 1
     else if (IN_PROGRESS_STATUSES.includes(complaint.status)) stats.inProgress += 1
     else if (AWAITING_FACTORY_STATUSES.includes(complaint.status))

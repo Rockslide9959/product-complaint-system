@@ -15,7 +15,7 @@ interface StatsCardsProps {
 
 export function StatsCards({ stats, onUrgentClick, urgentActive }: StatsCardsProps) {
   const tiles: StatTile[] = [
-    { label: 'Total complaints', value: stats.total },
+    { label: 'Active complaints', value: stats.total },
     { label: 'Open', value: stats.open },
     { label: 'In progress', value: stats.inProgress },
     { label: 'Awaiting factory response', value: stats.awaitingFactoryResponse },

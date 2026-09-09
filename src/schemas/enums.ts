@@ -61,6 +61,29 @@ export const complaintCategoryLabels: Record<ComplaintCategory, string> = {
   other: 'Other',
 }
 
+// South African provinces the customer can pick from when submitting a
+// complaint. Stored as these stable snake_case codes; `regionLabels` holds
+// the display text. Order here is the order shown in the dropdown.
+export const regionValues = [
+  'western_cape',
+  'eastern_cape',
+  'gauteng',
+  'free_state',
+  'limpopo',
+  'kwazulu_natal',
+] as const
+export const regionSchema = z.enum(regionValues)
+export type Region = z.infer<typeof regionSchema>
+
+export const regionLabels: Record<Region, string> = {
+  western_cape: 'Western Cape',
+  eastern_cape: 'Eastern Cape',
+  gauteng: 'Gauteng',
+  free_state: 'Free State',
+  limpopo: 'Limpopo',
+  kwazulu_natal: 'KwaZulu-Natal',
+}
+
 export const preferredContactMethodValues = ['email', 'phone'] as const
 export const preferredContactMethodSchema = z.enum(preferredContactMethodValues)
 export type PreferredContactMethod = z.infer<typeof preferredContactMethodSchema>

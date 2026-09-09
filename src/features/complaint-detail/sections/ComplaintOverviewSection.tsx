@@ -1,5 +1,5 @@
 import type { Complaint } from '@/schemas/complaint.schema'
-import { complaintCategoryLabels } from '@/schemas/enums'
+import { complaintCategoryLabels, regionLabels } from '@/schemas/enums'
 import { DetailCard, InfoGrid, InfoRow } from '@/components/ui/DetailCard'
 import { formatTimestamp } from '@/lib/formatDate'
 
@@ -18,7 +18,15 @@ export function ComplaintOverviewSection({ complaint }: { complaint: Complaint }
             }
           />
           <InfoRow label="Company" value={complaint.customer.companyName} />
-          <InfoRow label="Location" value={complaint.customer.location} />
+          <InfoRow
+            label="Province / region"
+            value={
+              complaint.customer.region
+                ? regionLabels[complaint.customer.region]
+                : undefined
+            }
+          />
+          <InfoRow label="Town / city" value={complaint.customer.location} />
         </InfoGrid>
       </DetailCard>
 

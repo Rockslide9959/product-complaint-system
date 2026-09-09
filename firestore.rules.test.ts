@@ -174,6 +174,42 @@ describe('complaint creation — anonymous customers', () => {
     )
   })
 
+  it('allows a valid province in customer.region', async () => {
+    const ctx = anonymousCustomer('customer-1')
+    await assertSucceeds(
+      setDoc(
+        doc(ctx.firestore(), 'complaints', 'c1'),
+        validComplaintPayload('customer-1', {
+          customer: {
+            name: 'Jane Customer',
+            email: 'jane@example.com',
+            phone: '555-0100',
+            preferredContactMethod: 'email',
+            region: 'western_cape',
+          },
+        }),
+      ),
+    )
+  })
+
+  it('rejects create with an unrecognised customer.region', async () => {
+    const ctx = anonymousCustomer('customer-1')
+    await assertFails(
+      setDoc(
+        doc(ctx.firestore(), 'complaints', 'c1'),
+        validComplaintPayload('customer-1', {
+          customer: {
+            name: 'Jane Customer',
+            email: 'jane@example.com',
+            phone: '555-0100',
+            preferredContactMethod: 'email',
+            region: 'atlantis',
+          },
+        }),
+      ),
+    )
+  })
+
   it('rejects create with a forged status', async () => {
     const ctx = anonymousCustomer('customer-1')
     await assertFails(

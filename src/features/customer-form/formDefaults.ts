@@ -12,6 +12,7 @@ export const complaintFormDefaults: DefaultValues<ComplaintSubmission> = {
     phone: '',
     companyName: '',
     location: '',
+    region: '',
   },
   product: {
     productName: '',

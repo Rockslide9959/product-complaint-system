@@ -93,6 +93,21 @@ describe('computeStats', () => {
     expect(computeStats(complaints).urgent).toBe(2)
   })
 
+  it('excludes completed complaints from every tile', () => {
+    const complaints = [
+      makeComplaint({ status: 'new' }),
+      makeComplaint({ status: 'in_progress', completed: true }),
+      makeComplaint({ status: 'awaiting_factory_response' }),
+      makeComplaint({ priority: 'urgent', status: 'new', completed: true }),
+    ]
+    const stats = computeStats(complaints)
+    expect(stats.total).toBe(2)
+    expect(stats.open).toBe(1)
+    expect(stats.inProgress).toBe(0)
+    expect(stats.awaitingFactoryResponse).toBe(1)
+    expect(stats.urgent).toBe(0)
+  })
+
   it('returns all zeroes for an empty list', () => {
     expect(computeStats([])).toEqual({
       total: 0,
